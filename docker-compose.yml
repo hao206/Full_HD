@@ -1,0 +1,64 @@
+services:
+  # ─── PostgreSQL ──────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: campusforge-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: campusforge
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # ─── Focalboard DB (riêng để tránh conflict) ─────────────
+  focalboard-db:
+    image: postgres:16-alpine
+    container_name: campusforge-focalboard-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: focalboard
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"
+    volumes:
+      - focalboard_db_data:/var/lib/postgresql/data
+
+  # ─── Redis ───────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: campusforge-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # ─── Focalboard (build từ source local) ──────────────────
+  # Lưu ý: Thay đường dẫn context nếu focalboard-main không ở cùng thư mục
+  focalboard:
+    build:
+      context: ../focalboard-main   # Đường dẫn đến focalboard source
+      dockerfile: docker/Dockerfile
+    container_name: campusforge-focalboard
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      FOCALBOARD_DB_TYPE: postgres
+      FOCALBOARD_DB_CONFIG: "host=focalboard-db port=5432 user=postgres password=password dbname=focalboard sslmode=disable"
+      FOCALBOARD_SERVER_ROOT: http://localhost:8000
+      FOCALBOARD_PORT: 8000
+    depends_on:
+      - focalboard-db
+    volumes:
+      - focalboard_files:/opt/focalboard/data
+
+volumes:
+  postgres_data:
+  focalboard_db_data:
+  redis_data:
+  focalboard_files:

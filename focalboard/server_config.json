@@ -1,0 +1,18 @@
+{
+  "serverRoot": "${FOCALBOARD_SERVER_ROOT}",
+  "port": 8000,
+  "dbtype": "postgres",
+  "dbconfig": "",
+  "postgres_dbconfig": "${FOCALBOARD_DB_CONFIG}",
+  "useSSL": false,
+  "webpath": "./pack",
+  "filespath": "./data/files",
+  "telemetry": false,
+  "session_expire_time": 2592000,
+  "session_refresh_time": 18000,
+  "localOnly": false,
+  "enableLocalMode": false,
+  "localModeSocketLocation": "/var/tmp/focalboard_local.socket",
+  "authMode": "native",
+  "enablePublicSharedBoards": false
+}

@@ -1,0 +1,125 @@
+// This is your Prisma schema file
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Users ────────────────────────────────────────────────
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique @db.VarChar(50)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash")
+  avatarUrl    String?  @map("avatar_url")
+  bio          String?
+  systemRole   String   @default("user") @map("system_role") @db.VarChar(10) // admin | user
+  isLocked     Boolean  @default(false) @map("is_locked")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  // Relations
+  ownedProjects   Project[]        @relation("ProjectOwner")
+  projectMembers  ProjectMember[]
+  notifications   Notification[]
+
+  @@map("users")
+}
+
+// ─── Projects ─────────────────────────────────────────────
+model Project {
+  id                   String   @id @default(uuid())
+  name                 String   @db.VarChar(100)
+  description          String?
+  ownerId              String   @map("owner_id")
+  projectCode          String   @unique @map("project_code") @db.VarChar(20) // CF-XXXX-XXXX
+  overallDeadline      DateTime? @map("overall_deadline") @db.Date
+  status               String   @default("active") @db.VarChar(20) // active | completed | archived
+  focalboardBoardId    String?  @map("focalboard_board_id")
+  deadlineReminderDays Int      @default(2) @map("deadline_reminder_days")
+  chatTtlSeconds       Int      @default(86400) @map("chat_ttl_seconds")
+  chatEnabled          Boolean  @default(true) @map("chat_enabled")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  // Relations
+  owner         User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members       ProjectMember[]
+  customRoles   CustomRole[]
+  phases        Phase[]
+  notifications Notification[]
+
+  @@map("projects")
+}
+
+// ─── Project Members ──────────────────────────────────────
+model ProjectMember {
+  id             String    @id @default(uuid())
+  projectId      String    @map("project_id")
+  userId         String    @map("user_id")
+  projectRole    String    @default("member") @map("project_role") @db.VarChar(20) // leader | vice | member | custom
+  customRoleName String?   @map("custom_role_name") @db.VarChar(50)
+  score          Decimal?  @db.Decimal(4, 2)
+  scoreNote      String?   @map("score_note")
+  status         String    @default("pending") @db.VarChar(20) // pending | approved | rejected
+  joinedAt       DateTime? @map("joined_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+// ─── Custom Roles ─────────────────────────────────────────
+model CustomRole {
+  id          String   @id @default(uuid())
+  projectId   String   @map("project_id")
+  roleName    String   @map("role_name") @db.VarChar(50)
+  permissions Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("custom_roles")
+}
+
+// ─── Phases (Roadmap) ─────────────────────────────────────
+model Phase {
+  id          String    @id @default(uuid())
+  projectId   String    @map("project_id")
+  title       String    @db.VarChar(100)
+  description String?
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  orderIndex  Int       @default(0) @map("order_index")
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("phases")
+}
+
+// ─── Notifications ────────────────────────────────────────
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  projectId String?  @map("project_id")
+  title     String   @db.VarChar(200)
+  body      String?
+  type      String?  @db.VarChar(50) // join_request | task_assigned | submission | deadline_warn | kicked | broadcast
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
